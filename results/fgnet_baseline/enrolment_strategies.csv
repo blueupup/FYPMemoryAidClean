@@ -1,0 +1,6 @@
+configuration,references,rule,rank1,rank1_ci95_low,rank1_ci95_high,mean_own_similarity,mean_years_probe_to_nearest_reference,tpir_at_fpir0.01,tpir_at_fpir0.01_sd,measured_fpir_at_fpir0.01,threshold_at_fpir0.01,tpir_at_fpir0.1,tpir_at_fpir0.1_sd,measured_fpir_at_fpir0.1,threshold_at_fpir0.1,rank1_gained_vs_baseline,rank1_lost_vs_baseline,mcnemar_p,tpir_gain_at_fpir0.01,tpir_gain_at_fpir0.01_p2.5,tpir_gain_at_fpir0.01_p97.5,tpir_gain_at_fpir0.1,tpir_gain_at_fpir0.1_p2.5,tpir_gain_at_fpir0.1_p97.5
+"1 photo, youngest",1,,1.0,0.9162,1.0,0.4961,22.83333,0.9752,0.02982,0.1025,0.27989,0.9752,0.02982,0.1025,0.27989,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0
+"2 photos, one period, max",2,max,1.0,0.9162,1.0,0.56251,19.57143,0.9756,0.02393,0.1125,0.29271,0.9756,0.02393,0.1125,0.29271,0,0,1.0,0.0004,-0.04,0.04,0.0004,-0.04,0.04
+"2 photos, one period, mean",2,mean,1.0,0.9162,1.0,0.58039,19.57143,0.9808,0.01998,0.1225,0.29523,0.9808,0.01998,0.1225,0.29523,0,0,1.0,0.0056,-0.04,0.08,0.0056,-0.04,0.08
+"2 photos, spread, max",2,max,1.0,0.9162,1.0,0.65778,11.47619,1.0,0.0,0.0975,0.30768,1.0,0.0,0.0975,0.30768,0,0,1.0,0.0248,0.0,0.101,0.0248,0.0,0.101
+"2 photos, spread, mean",2,mean,1.0,0.9162,1.0,0.65238,11.47619,1.0,0.0,0.10875,0.30927,1.0,0.0,0.10875,0.30927,0,0,1.0,0.0248,0.0,0.101,0.0248,0.0,0.101

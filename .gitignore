@@ -1,0 +1,19 @@
+# Built by setup.bat on each computer (environments only work on the computer that built them)
+.venv/
+.venv-restore/
+
+# Downloaded by setup.bat (large, and the InsightFace models are for non-commercial research use)
+models/
+tools/weights/
+tools/gfpgan/
+*.part
+
+# Personal data: face codes, names, settings and logs of the people enrolled on this computer
+data/
+
+# Made by benchmark.py from the AgeDB and FG-NET datasets (faces of real people, not ours to share)
+benchmark_cache/
+
+# Python's own cache files
+__pycache__/
+*.pyc

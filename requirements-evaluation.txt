@@ -1,0 +1,3 @@
+# Only for the evaluation scripts (benchmark.py draws its charts with matplotlib).
+# Install requirements-recognition.txt first. scipy is already installed with insightface.
+matplotlib==3.11.2

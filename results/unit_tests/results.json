@@ -1,0 +1,373 @@
+{
+  "meta": {
+    "date": "2026-12-11 15:56",
+    "seconds": 101,
+    "passed": 33,
+    "total": 33
+  },
+  "cases": [
+    {
+      "program": "enrolment.py",
+      "tc": "TC1",
+      "inputs": {
+        "Photo": "A text file named notes.jpg",
+        "Name / option": "Lee"
+      },
+      "expected": "This file could not be opened as a picture.",
+      "actual": "This file could not be opened as a picture.",
+      "status": "Passed"
+    },
+    {
+      "program": "enrolment.py",
+      "tc": "TC2",
+      "inputs": {
+        "Photo": "clean.png (clear photo of Lee)",
+        "Name / option": "Lee"
+      },
+      "expected": "Added. The photo was clear enough to use as it is.",
+      "actual": "Added. The photo was clear enough to use as it is.",
+      "status": "Passed"
+    },
+    {
+      "program": "enrolment.py",
+      "tc": "TC3",
+      "inputs": {
+        "Photo": "A photo of two people",
+        "Name / option": "Person A"
+      },
+      "expected": "Not added. This photo shows more than one person. Please crop it to one person.",
+      "actual": "Not added. This photo shows more than one person. Please crop it to one person.",
+      "status": "Passed"
+    },
+    {
+      "program": "enrolment.py",
+      "tc": "TC4",
+      "inputs": {
+        "Photo": "The same photo of two people",
+        "Name / option": "Person A, with --largest (command line only)"
+      },
+      "expected": "Added. The photo was clear enough to use as it is.",
+      "actual": "Added. The photo was clear enough to use as it is.",
+      "status": "Passed"
+    },
+    {
+      "program": "enrolment.py",
+      "tc": "TC5",
+      "inputs": {
+        "Photo": "A very noisy photo in which a face is still found (detector score 0.61)",
+        "Name / option": "Person B"
+      },
+      "expected": "Not added. The face in this photo is too small or too unclear to recognise safely. Please try a sharper photo, or take one with the camera if the person is here.",
+      "actual": "Not added. The face in this photo is too small or too unclear to recognise safely. Please try a sharper photo, or take one with the camera if the person is here.",
+      "status": "Passed"
+    },
+    {
+      "program": "enrolment.py",
+      "tc": "TC6",
+      "inputs": {
+        "Photo": "damaged_L1.png (another photo of Lee)",
+        "Name / option": "Tan (a different name)"
+      },
+      "expected": "Not added. This looks like Lee, who is already added.",
+      "actual": "Not added. This looks like Lee, who is already added.",
+      "status": "Passed"
+    },
+    {
+      "program": "enrolment.py",
+      "tc": "TC7",
+      "inputs": {
+        "Photo": "damaged_L1.png",
+        "Name / option": "Tan, after answering Yes to \"Is it really a different person?\""
+      },
+      "expected": "Added. The photo was clear enough to use as it is. Please check: it looks a little like Lee.",
+      "actual": "Added. The photo was clear enough to use as it is. Please check: it looks a little like Lee.",
+      "status": "Passed"
+    },
+    {
+      "program": "enrolment.py",
+      "tc": "TC8",
+      "inputs": {
+        "Photo": "damaged_L3.png (old photo damage level 3, no face found)",
+        "Name / option": "Lee"
+      },
+      "expected": "Added. The photo was repaired first.",
+      "actual": "Added. The photo was repaired first. [fade fix + GFPGAN, 52 s]",
+      "status": "Passed"
+    },
+    {
+      "program": "enrolment.py",
+      "tc": "TC9",
+      "inputs": {
+        "Photo": "damaged_L4.png (old photo damage level 4)",
+        "Name / option": "Lee"
+      },
+      "expected": "Not added. No face could be found, even after repairing the photo. Please try another photo.",
+      "actual": "Not added. No face could be found, even after repairing the photo. Please try another photo.",
+      "status": "Passed"
+    },
+    {
+      "program": "enrolment.py",
+      "tc": "TC10",
+      "inputs": {
+        "Photo": "damaged_L3.png",
+        "Name / option": "Lee, with --policy never (command line only)"
+      },
+      "expected": "REJECTED: no face found, and restoration is switched off",
+      "actual": "REJECTED: no face found, and restoration is switched off",
+      "status": "Passed"
+    },
+    {
+      "program": "enrolment.py",
+      "tc": "TC11",
+      "inputs": {
+        "Photo": "Look inside the data folder after TC1 to TC10",
+        "Name / option": ""
+      },
+      "expected": "No photograph in the data folder",
+      "actual": "No photograph in the data folder",
+      "status": "Passed"
+    },
+    {
+      "program": "matcher.py",
+      "tc": "TC1",
+      "inputs": {
+        "Gallery": "Nobody enrolled",
+        "Probe and threshold": "Any face, threshold 0.30"
+      },
+      "expected": "Not sure (no name)",
+      "actual": "Not sure (no name)",
+      "status": "Passed"
+    },
+    {
+      "program": "matcher.py",
+      "tc": "TC2",
+      "inputs": {
+        "Gallery": "A, one code",
+        "Probe and threshold": "The same code as A, threshold 0.30"
+      },
+      "expected": "Named A, score 1.00",
+      "actual": "Named A, score 1.00",
+      "status": "Passed"
+    },
+    {
+      "program": "matcher.py",
+      "tc": "TC3",
+      "inputs": {
+        "Gallery": "A, one code",
+        "Probe and threshold": "A face unlike A (score 0), threshold 0.30"
+      },
+      "expected": "Not sure (no name), best guess A, score 0.00",
+      "actual": "Not sure (no name), best guess A, score 0.00",
+      "status": "Passed"
+    },
+    {
+      "program": "matcher.py",
+      "tc": "TC4",
+      "inputs": {
+        "Gallery": "A, one code",
+        "Probe and threshold": "Score exactly 0.50, threshold 0.50"
+      },
+      "expected": "Named A (a score equal to the threshold is accepted)",
+      "actual": "Named A (a score equal to the threshold is accepted)",
+      "status": "Passed"
+    },
+    {
+      "program": "matcher.py",
+      "tc": "TC5",
+      "inputs": {
+        "Gallery": "A, two codes from different ages",
+        "Probe and threshold": "The same as A's first code, max rule then mean rule"
+      },
+      "expected": "Max rule score 1.00, mean rule score 0.71",
+      "actual": "Max rule score 1.00, mean rule score 0.71",
+      "status": "Passed"
+    },
+    {
+      "program": "matcher.py",
+      "tc": "TC6",
+      "inputs": {
+        "Gallery": "A and B",
+        "Probe and threshold": "Scores 0.60 for A and 0.50 for B, threshold 0.30"
+      },
+      "expected": "Named A, runner up B (0.50)",
+      "actual": "Named A, runner up B (0.50)",
+      "status": "Passed"
+    },
+    {
+      "program": "calibrate.py",
+      "tc": "TC1",
+      "inputs": {
+        "Input": "100 stranger scores (0.01 to 1.00)",
+        "Target": "At most 1% of strangers named"
+      },
+      "expected": "Threshold 0.991, 1 of 100 strangers at or above it",
+      "actual": "Threshold 0.991, 1 of 100 strangers at or above it",
+      "status": "Passed"
+    },
+    {
+      "program": "calibrate.py",
+      "tc": "TC2",
+      "inputs": {
+        "Input": "A gallery with nobody enrolled",
+        "Target": "1%"
+      },
+      "expected": "Error: nobody is enrolled yet, so there is nothing to calibrate against",
+      "actual": "Error: nobody is enrolled yet, so there is nothing to calibrate against",
+      "status": "Passed"
+    },
+    {
+      "program": "calibrate.py",
+      "tc": "TC3",
+      "inputs": {
+        "Input": "A gallery of Lee (two photos) and Person C (one photo)",
+        "Target": "1%"
+      },
+      "expected": "Threshold saved, set on 2140 strangers and checked on 2141 others, calibration up to date",
+      "actual": "Threshold saved, set on 2140 strangers and checked on 2141 others, calibration up to date (threshold 0.163, 0.89% of the checking strangers named)",
+      "status": "Passed"
+    },
+    {
+      "program": "live.py",
+      "tc": "TC1",
+      "inputs": {
+        "Camera picture": "Nobody in view (a black picture)",
+        "Gallery": "Lee and Person C"
+      },
+      "expected": "I cannot see a face",
+      "actual": "I cannot see a face",
+      "status": "Passed"
+    },
+    {
+      "program": "live.py",
+      "tc": "TC2",
+      "inputs": {
+        "Camera picture": "Two people in view",
+        "Gallery": "Lee and Person C"
+      },
+      "expected": "One person at a time, please",
+      "actual": "One person at a time, please",
+      "status": "Passed"
+    },
+    {
+      "program": "live.py",
+      "tc": "TC3",
+      "inputs": {
+        "Camera picture": "Lee (a photo not used for enrolment)",
+        "Gallery": "Lee and Person C"
+      },
+      "expected": "This is Lee, your grandson. He is studying at APU.",
+      "actual": "This is Lee, your grandson. He is studying at APU.",
+      "status": "Passed"
+    },
+    {
+      "program": "live.py",
+      "tc": "TC4",
+      "inputs": {
+        "Camera picture": "A stranger who is not enrolled",
+        "Gallery": "Lee and Person C"
+      },
+      "expected": "I am not sure who this is",
+      "actual": "I am not sure who this is",
+      "status": "Passed"
+    },
+    {
+      "program": "live.py",
+      "tc": "TC5",
+      "inputs": {
+        "Camera picture": "(sentence only) name Mei, relationship and reminder given",
+        "Gallery": "your granddaughter, She visits on Sundays."
+      },
+      "expected": "This is Mei, your granddaughter. She visits on Sundays.",
+      "actual": "This is Mei, your granddaughter. She visits on Sundays.",
+      "status": "Passed"
+    },
+    {
+      "program": "live.py",
+      "tc": "TC6",
+      "inputs": {
+        "Camera picture": "(sentence only) name Mei, no details",
+        "Gallery": "none"
+      },
+      "expected": "This is Mei",
+      "actual": "This is Mei",
+      "status": "Passed"
+    },
+    {
+      "program": "live.py",
+      "tc": "TC7",
+      "inputs": {
+        "Camera picture": "An answer where the runner up also passes the threshold",
+        "Gallery": "Lee and Person C"
+      },
+      "expected": "Borderline match, It also looks like Person C.",
+      "actual": "Borderline match, It also looks like Person C.",
+      "status": "Passed"
+    },
+    {
+      "program": "live.py",
+      "tc": "TC8",
+      "inputs": {
+        "Camera picture": "Read the recognition log after TC3",
+        "Gallery": ""
+      },
+      "expected": "One line with time, outcome, scores and response time, and no name",
+      "actual": "One line with time, outcome, scores and response time, and no name",
+      "status": "Passed"
+    },
+    {
+      "program": "store.py",
+      "tc": "TC1",
+      "inputs": {
+        "Action": "Look up \"lee\" in small letters",
+        "Gallery": "Lee"
+      },
+      "expected": "Lee",
+      "actual": "Lee",
+      "status": "Passed"
+    },
+    {
+      "program": "store.py",
+      "tc": "TC2",
+      "inputs": {
+        "Action": "Add a second photo under \"LEE\"",
+        "Gallery": "Lee"
+      },
+      "expected": "1 person (Lee) with 2 photos",
+      "actual": "1 person (Lee) with 2 photos",
+      "status": "Passed"
+    },
+    {
+      "program": "store.py",
+      "tc": "TC3",
+      "inputs": {
+        "Action": "Save details for \"Ali\", who is not enrolled",
+        "Gallery": "Lee"
+      },
+      "expected": "Refused (False)",
+      "actual": "Refused (False)",
+      "status": "Passed"
+    },
+    {
+      "program": "store.py",
+      "tc": "TC4",
+      "inputs": {
+        "Action": "Remove Lee, then open the gallery again",
+        "Gallery": "Lee, 2 photos, with details"
+      },
+      "expected": "2 photos removed, nobody left, no details left, no problems found",
+      "actual": "2 photos removed, nobody left, no details left, no problems found",
+      "status": "Passed"
+    },
+    {
+      "program": "store.py",
+      "tc": "TC5",
+      "inputs": {
+        "Action": "Remove \"Ali\", who is not enrolled",
+        "Gallery": "Empty"
+      },
+      "expected": "0 photos removed",
+      "actual": "0 photos removed",
+      "status": "Passed"
+    }
+  ]
+}

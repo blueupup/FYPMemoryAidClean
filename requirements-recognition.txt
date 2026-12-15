@@ -1,0 +1,7 @@
+# The libraries MemoryAid imports directly. pip installs their own dependencies
+# (onnx, scipy, scikit-image, requests, tqdm and others) automatically.
+insightface==2.0
+onnxruntime==1.30.0
+opencv-python==4.14.0.94
+numpy==2.5.3
+pillow==12.3.0

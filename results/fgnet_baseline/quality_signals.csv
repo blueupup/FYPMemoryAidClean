@@ -1,0 +1,4 @@
+signal,photos,spearman_rho,p_value,mean_own_similarity_lowest_quarter,mean_own_similarity_highest_quarter,quartile_cut_points
+detector score,337,-0.0463,0.39682,0.64016,0.62303,0.79 / 0.84 / 0.86
+face size (pixels),337,-0.18402,0.00069,0.64484,0.60209,245.05 / 267.16 / 289.35
+raw code length,337,0.01112,0.8388,0.62795,0.63177,21.31 / 22.35 / 23.32
