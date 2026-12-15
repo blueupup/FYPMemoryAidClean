@@ -2,12 +2,13 @@ import os
 import queue
 import sys
 import threading
+import time
 import tkinter as tk
 from tkinter import filedialog, messagebox
 from tkinter import font as tkfont
 
 import cv2
-from PIL import Image, ImageDraw, ImageFilter, ImageTk
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageTk
 
 from . import config, live
 
@@ -36,7 +37,7 @@ CONFIDENCE = {   # what each level looks like: words, chip colour, word colour. 
 MESSAGES = {
     "not sure": ("I am not sure who this is", "It is fine to ask them their name.", AMBER),
     "no face": ("I cannot see a face", "Please look at the camera and try again.", AMBER),
-    "several faces": ("One person at a time, please", "", AMBER),
+    "several faces": ("One person at a time, please", "Or switch on “Several people at once” below.", AMBER),
     "error": ("Something went wrong", "Please try again.", AMBER),
 }
 
@@ -372,6 +373,9 @@ class App:
             pass
         self.voice = tk.BooleanVar(value=store.settings.get("voice", True))
         self.details = tk.BooleanVar(value=store.settings.get("details", False))
+        self.many = tk.BooleanVar(value=store.settings.get("camera_many", False))   # several people at once
+        self.snapshot = None                   # a picture with name tags, shown in place of the camera for a while
+        self._tag_font = None
 
         self.main = tk.Frame(self.root, bg=BG)
         self.family = tk.Frame(self.root, bg=BG)
@@ -424,6 +428,8 @@ class App:
         self.answer_card.grid(row=1, column=1, sticky="nsew", padx=(px(4), edge - px(10)), pady=0)
         inner = tk.Frame(self.answer_card.body, bg=PANEL)
         inner.place(relx=0.5, rely=0.5, anchor="center")
+        self.answer_inner = inner                  # one person's answer
+        self.group = tk.Frame(self.answer_card.body, bg=PANEL)   # several people's answer, shown in its place
         self.badge = Avatar(inner, 84, 26)
         self.line1 = tk.Label(inner, font=head(34), bg=PANEL, fg=INK, justify="center")
         self.line2 = tk.Label(inner, font=(FONT, 20), bg=PANEL, fg=INK, justify="center")
@@ -445,6 +451,8 @@ class App:
         foot = tk.Frame(m, bg=BG)
         foot.grid(row=3, column=0, columnspan=2, sticky="ew", padx=edge, pady=(0, px(16)))
         Toggle(foot, "Say the answer out loud", self.voice, self._save_choices, size=12).pack(side="left")
+        Toggle(foot, "Several people at once", self.many, self._save_choices, size=12).pack(side="left",
+                                                                                          padx=(px(24), 0))
         tk.Label(foot, text="The space bar works too", font=(FONT, 11), bg=BG, fg=FAINT).pack(side="left",
                                                                                                 padx=px(24))
         self.try_photo = Button(foot, text="Try with a photo file", command=self.ask_with_file, kind="secondary",
@@ -458,6 +466,8 @@ class App:
     def _say(self, line1, line2="", line3="", line4="", colour=INK, badge=None, level="", note=""):
         # badge is (letters, circle colour, letter colour), or None for no circle.
         # level is "strong", "good" or "borderline" for a name, shown as a chip under the details
+        self.group.place_forget()                  # one answer at a time: a list of several people goes away
+        self.answer_inner.place(relx=0.5, rely=0.5, anchor="center")
         if badge:
             self.badge.show(*badge)
             self.badge.pack(before=self.line1, pady=(0, px(18)))
@@ -478,6 +488,7 @@ class App:
 
     def _idle(self):
         self.still = None
+        self.snapshot = None
         if not self.store.names():
             self._say("Nobody has been added yet", "Ask a family member to press Family and add people.", colour=SOFT)
         else:
@@ -509,15 +520,20 @@ class App:
             self.still = img
         self.busy = True
         self._set_button()
+        many = self.many.get()
+        mirrored = self.still is None                      # a camera frame is shown mirrored, a photo file is not
 
         def work():
             try:
                 with self.engine:
-                    result = live.recognise(img, self.store)
+                    if many:
+                        result = live.recognise_group(img, self.store, mirror=mirrored)
+                    else:
+                        result = live.recognise(img, self.store)
             except Exception as e:                         # never leave the button stuck on "Looking..."
                 result = {"kind": "error", "speech": "", "answer": None, "ms": 0, "error": str(e),
                           "relationship": "", "about": ""}
-            self.inbox.put(lambda: self._answered(result))
+            self.inbox.put(lambda: self._answered(result, img, mirrored))
         threading.Thread(target=work, daemon=True).start()
 
     def ask_with_file(self):
@@ -530,9 +546,17 @@ class App:
             return
         self.ask(img)
 
-    def _answered(self, result):
+    def _answered(self, result, img=None, mirrored=False):
         self.busy = False
         self._set_button()
+        self.snapshot = None
+        if result["kind"] == "group":
+            self._show_group(result, img, mirrored)
+            live.log_screen(self.store, result, "camera")  # counts and timing only, never the names
+            if self.voice.get():
+                live.speak(result["speech"])
+            self._expire()
+            return
         a = result["answer"]
         tech = result.get("error", "")
         if a is not None:
@@ -555,6 +579,71 @@ class App:
             if self.voice.get():
                 live.speak(result["speech"])
         self._expire()
+
+    def _show_group(self, result, img, mirrored):
+        """Several people: one row each, left to right as the user sees them, and the picture with name tags."""
+        self.answer_inner.place_forget()
+        self.group.place(relx=0.5, rely=0.5, anchor="center", relwidth=0.9)
+        self._group_rows(result, compact=False)
+        self.group.update_idletasks()
+        if self.group.winfo_reqheight() > self.answer_card.body.winfo_height() - px(16):
+            self._group_rows(result, compact=True)         # a small window: the same list, tighter
+        if img is not None:
+            # the picture that was checked, with a tag on each face, stays up for a while: on a live picture
+            # the tags would drift away from people as they move
+            seconds = config.GROUP_TAG_SECONDS if mirrored else config.UI_RESULT_SECONDS
+            self.snapshot = {"frame": cv2.flip(img, 1) if mirrored else img, "faces": result["faces"],
+                             "label": "Snapshot" if mirrored else "Photo file", "until": time.monotonic() + seconds}
+
+    def _group_rows(self, result, compact):
+        for child in self.group.winfo_children():
+            child.destroy()
+        faces = result["faces"]
+        wrap = max(px(160), self.answer_card.body.winfo_width() - px(130))
+        tk.Label(self.group, text=f"I can see {len(faces)} people", font=head(20 if compact else 24), bg=PANEL,
+                 fg=INK, anchor="w").pack(fill="x", pady=(0, px(6 if compact else 12)))
+        for f in faces:
+            if f["kind"] == "named":
+                letters, fill, fg, title = initials(f["name"]), GREEN_SOFT, GREEN, f["name"]
+                under = f["relationship"]
+            elif f["kind"] == "not sure":
+                letters, fill, fg, title, under = "?", AMBER_SOFT, AMBER, "Not sure who this is", "It is fine to ask."
+            else:
+                letters, fill, fg, title, under = "…", BG, SOFT, "Too far away to tell", "Ask them to come closer."
+            level = note = ""
+            if f["confidence"]:
+                level, _, colour = CONFIDENCE[f["confidence"]]
+                note = f" · {f['confidence_note']}" if f["confidence_note"] else ""
+            if compact:                                    # the hints go, the level joins the relationship
+                under = f["relationship"] if f["kind"] == "named" else ""
+            row = tk.Frame(self.group, bg=PANEL)
+            row.pack(fill="x", pady=px(3 if compact else 6))
+            face = Avatar(row, 40 if compact else 52, 13 if compact else 16)
+            face.show(letters, fill, fg)
+            face.pack(side="left", anchor="n", padx=(0, px(14)))
+            words = tk.Frame(row, bg=PANEL)
+            words.pack(side="left", fill="x", expand=True)
+            tk.Label(words, text=f["place"], font=(FONT, 10 if compact else 11), bg=PANEL, fg=SOFT,
+                     anchor="w").pack(anchor="w")
+            tk.Label(words, text=title, font=head(16 if compact else 19), bg=PANEL, fg=INK, anchor="w",
+                     justify="left", wraplength=wrap).pack(anchor="w")
+            if under:
+                tk.Label(words, text=under, font=(FONT, 12 if compact else 13), bg=PANEL, fg=SOFT, anchor="w",
+                         justify="left", wraplength=wrap).pack(anchor="w")
+            if level:
+                tk.Label(words, text=level + note, font=(FONT, 10 if compact else 11), bg=PANEL, fg=colour,
+                         anchor="w", justify="left", wraplength=wrap).pack(anchor="w")
+        if result["left_out"]:
+            more = result["left_out"]
+            tk.Label(self.group, text=f"{more} more {'person was' if more == 1 else 'people were'} not checked. "
+                                      f"Only the {config.GROUP_MAX_FACES} nearest are.",
+                     font=(FONT, 11), bg=PANEL, fg=SOFT, anchor="w", justify="left",
+                     wraplength=wrap + px(60)).pack(fill="x", pady=(px(6), 0))
+        if self.details.get():
+            scores = ", ".join(f"{f['answer'].score:.3f}" for f in faces if f["answer"] is not None)
+            tk.Label(self.group, text=f"best scores {scores}\nthreshold {self.store.settings['threshold']}   "
+                                      f"{result['ms']:.0f} ms",
+                     font=(MONO, 10), bg=PANEL, fg=FAINT, anchor="w", justify="left").pack(fill="x", pady=(px(12), 0))
 
     def _expire(self):
         # clear the answer after a while, unless a newer answer has replaced it by then
@@ -1018,6 +1107,7 @@ class App:
     def _save_choices(self):
         self.store.settings["voice"] = bool(self.voice.get())
         self.store.settings["details"] = bool(self.details.get())
+        self.store.settings["camera_many"] = bool(self.many.get())
         self.store.save_settings()
 
     def _show_details_tools(self):
@@ -1063,7 +1153,10 @@ class App:
         if w < 40 or h < 40:
             return
         panel = self._camera_panel(w, h)
-        frame = self.still if self.still is not None else self.camera.latest()
+        if self.snapshot is not None and time.monotonic() > self.snapshot["until"]:
+            self.snapshot = None                           # back to the live picture
+        snap = self.snapshot
+        frame = snap["frame"] if snap else self.still if self.still is not None else self.camera.latest()
         c.coords("msg", w // 2, h // 2 - px(20))
         c.itemconfigure("msg", width=w - px(80))
         if frame is None:
@@ -1082,7 +1175,7 @@ class App:
                 c.delete("retry")
             return
         c.delete("retry")
-        if self.still is None:
+        if snap is None and self.still is None:
             frame = cv2.flip(frame, 1)                     # a mirror feels natural. The recogniser gets the unmirrored frame
         fh, fw = frame.shape[:2]
         scale = min(w / fw, h / fh)                        # the whole picture is shown, nothing the recogniser sees is cut off
@@ -1090,15 +1183,42 @@ class App:
         small = cv2.resize(frame, (nw, nh), interpolation=cv2.INTER_AREA if scale < 1 else cv2.INTER_LINEAR)
         layer = panel["dark"].copy()
         layer.paste(Image.fromarray(cv2.cvtColor(small, cv2.COLOR_BGR2RGB)), ((w - nw) // 2, (h - nh) // 2))
+        if snap:
+            self._draw_tags(layer, snap["faces"], (w - nw) // 2, (h - nh) // 2, scale)
         self.picture = ImageTk.PhotoImage(Image.composite(layer, panel["page"], panel["mask"]))
         c.itemconfigure("pic", image=self.picture)
         c.itemconfigure("msg", text="")
-        label = "Photo file" if self.still is not None else "Live"
+        label = snap["label"] if snap else "Photo file" if self.still is not None else "Live"
         self._chip = rounded(px(30) + tkfont.Font(family=FONT, size=10).measure(label), px(28), px(14),
                              (15, 23, 42, 170))
         c.itemconfigure("chip", image=self._chip)
         c.coords("chiptext", px(31), px(29))
         c.itemconfigure("chiptext", text=label)
+
+    def _draw_tags(self, layer, faces, left, top, scale):
+        # a box round each face and its name above it, in the colours of the list beside the picture
+        if self._tag_font is None:
+            try:
+                self._tag_font = ImageFont.truetype("segoeuib.ttf", px(17))     # Segoe UI Bold, Windows' own font
+            except OSError:
+                self._tag_font = ImageFont.load_default(px(17))
+        draw = ImageDraw.Draw(layer)
+        colours = {"named": GREEN, "not sure": AMBER, "too small": SOFT}
+        for f in faces:
+            x1, y1, x2, y2 = (left + f["box"][0] * scale, top + f["box"][1] * scale,
+                              left + f["box"][2] * scale, top + f["box"][3] * scale)
+            colour = colours[f["kind"]]
+            draw.rounded_rectangle([x1, y1, x2, y2], px(8), outline=colour, width=px(4))
+            text = f["name"] if f["kind"] == "named" else "Not sure" if f["kind"] == "not sure" else "Too far"
+            tx1, ty1, tx2, ty2 = draw.textbbox((0, 0), text, font=self._tag_font)
+            tw, th, pad = tx2 - tx1, ty2 - ty1, px(7)
+            ly = y1 - th - 2 * pad - px(4)
+            if ly < top + px(52):                          # no room above (the corner label is there): go below
+                ly = y2 + px(4)
+            right = layer.width - left                     # the right edge of the picture inside the panel
+            lx = min(max(left, (x1 + x2 - tw) / 2 - pad), right - tw - 2 * pad)
+            draw.rounded_rectangle([lx, ly, lx + tw + 2 * pad, ly + th + 2 * pad], px(8), fill=colour)
+            draw.text((lx + pad - tx1, ly + pad - ty1), text, font=self._tag_font, fill="#FFFFFF")
 
     def _tick(self):
         if self.closed:

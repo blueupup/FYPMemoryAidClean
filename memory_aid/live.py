@@ -13,9 +13,10 @@ from .store import append_csv
 GREEN, AMBER, BLACK, WHITE = (0, 200, 0), (0, 165, 255), (0, 0, 0), (255, 255, 255)
 
 
-def recognise(img, store):
+def recognise(img, store, faces=None):
+    # faces: the detections, when the caller has already looked (recognise_group). Otherwise detected here.
     start = time.perf_counter()
-    faces = pipeline.detect(img)
+    faces = pipeline.detect(img) if faces is None else faces
     answer = None
     details = {"relationship": "", "about": ""}
     if not faces:
@@ -56,14 +57,16 @@ def confidence(answer, store):
     return "borderline", "Close to the limit. Please check."
 
 
-def recognise_all(img, store):
+def recognise_all(img, store, size=config.SCREEN_DET_SIZE, max_faces=config.SCREEN_MAX_FACES,
+                  min_face=config.SCREEN_MIN_FACE, found=None):
+    # Video call mode uses the defaults. recognise_group passes the camera's own limits and its detections.
     start = time.perf_counter()
-    found = sorted(pipeline.detect(img, config.SCREEN_DET_SIZE), key=lambda f: -f.size)
+    found = sorted(pipeline.detect(img, size) if found is None else found, key=lambda f: -f.size)
     faces, gallery = [], store.gallery()
-    for f in found[:config.SCREEN_MAX_FACES]:
+    for f in found[:max_faces]:
         face = {"box": [float(v) for v in f.bbox], "kind": "too small", "answer": None, "name": None,
                 "relationship": "", "about": ""}
-        if f.size >= config.SCREEN_MIN_FACE:
+        if f.size >= min_face:
             code, _ = pipeline.embed(img, f)
             face["answer"] = identify(code, gallery, store.settings["threshold"], store.settings["rule"])
             face["kind"] = "not sure" if face["answer"].name is None else "named"
@@ -88,17 +91,66 @@ def recognise_all(img, store):
 
     row = max(1.0, img.shape[0] / 6)                               # faces within one sixth of the height count as one row
     faces.sort(key=lambda f: (round((f["box"][1] + f["box"][3]) / 2 / row), f["box"][0]))
-    return {"faces": faces, "left_out": max(0, len(found) - config.SCREEN_MAX_FACES),
+    return {"faces": faces, "left_out": max(0, len(found) - max_faces),
             "ms": (time.perf_counter() - start) * 1000}
 
 
-def log_screen(store, result):
-    # one line per check of the screen: how many faces and how many were named. No names, no picture.
+def places(n):
+    # where each of n faces is, from the left as the user sees them: "On the left", "In the middle", ...
+    if n == 2:
+        return ["On the left", "On the right"]
+    if n == 3:
+        return ["On the left", "In the middle", "On the right"]
+    order = ["First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth"]
+    return [f"{order[i] if i < len(order) else i + 1} from the left" for i in range(n)]
+
+
+def recognise_group(img, store, mirror=False):
+    """One camera request when several people may be in view (the "Several people at once" switch).
+    One face (or none) is answered exactly like recognise(). Two or more get the safeguards of video call
+    mode: only the largest faces, small faces never named, one name for one face only. mirror=True for a camera
+    frame, so "left" and the boxes match the mirrored picture the user sees."""
+    start = time.perf_counter()
+    found = pipeline.detect(img)                                  # the camera's own detection size, as for one person
+    detect_ms = (time.perf_counter() - start) * 1000
+    if len(found) < 2:
+        result = recognise(img, store, found)
+        result["ms"] += detect_ms
+        return result
+
+    result = recognise_all(img, store, None, config.GROUP_MAX_FACES, config.GROUP_MIN_FACE, found)
+    result["ms"] += detect_ms
+    width = img.shape[1]
+    for f in result["faces"]:
+        if mirror:
+            x1, y1, x2, y2 = f["box"]
+            f["box"] = [width - x2, y1, width - x1, y2]
+    result["faces"].sort(key=lambda f: f["box"][0] + f["box"][2])   # left to right only: people stand at different heights
+    for f, place in zip(result["faces"], places(len(result["faces"]))):
+        f["place"] = place
+
+    said = [f"I can see {len(result['faces'])} people"]
+    for f in result["faces"]:
+        if f["kind"] == "named":
+            said.append(f"{f['place']}, {f['name']}" + (f", {f['relationship']}" if f["relationship"] else ""))
+        elif f["kind"] == "not sure":
+            said.append(f"{f['place']}, I am not sure who this is")
+        else:
+            said.append(f"{f['place']}, too far away to tell")
+    if result["left_out"]:
+        said.append("There are more people I did not check")
+    result.update(kind="group", speech=". ".join(said) + ".", answer=None)
+    return result
+
+
+def log_screen(store, result, source="screen"):
+    # one line per check: how many faces and how many were named. No names, no picture.
+    # source is "screen" for video call mode, "camera" for several people in front of the camera.
     named = sum(f["kind"] == "named" for f in result["faces"])
     scores = [f["answer"].score for f in result["faces"] if f["answer"] is not None]
     append_csv(store.path(config.LIVE_LOG), {
         "time": datetime.now().isoformat(timespec="seconds"),
-        "outcome": f"screen: {named} named of {len(result['faces'])} faces",
+        "outcome": f"{source}: {named} named of {len(result['faces'])} faces",
         "best_score": "" if not scores else round(max(scores), 3),
         "runner_up_score": "",
         "threshold": store.settings["threshold"],

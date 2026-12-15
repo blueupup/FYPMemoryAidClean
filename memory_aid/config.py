@@ -57,6 +57,14 @@ UI_RESULT_SECONDS = 20            # an answer stays up long enough to read slowl
 UI_MAX_PHOTOS = 6                 # photos per "add" step, so the list stays readable
 CAMERA_MIN_FACE = 80              # pixels. A webcam photo with a smaller face asks the person to come closer
 
+# ---------- several people in front of the camera (the "Several people at once" switch, off by default) ----------
+# Off, the window answers one person at a time (Project 12: naming the wrong person in a group is the worst outcome).
+# On, two or more faces get the same safeguards as video call mode. The threshold was calibrated for ONE face per
+# request, so every extra face is one more chance of a wrong name: the evaluation figures are for the switch off.
+GROUP_MAX_FACES = 4               # only the largest faces are looked at
+GROUP_MIN_FACE = 48               # pixels, the same floor as video call mode. A smaller face is never named
+GROUP_TAG_SECONDS = 8             # how long the snapshot with the name tags stays in place of the live picture
+
 # ---------- screen mode (screen.py): naming the people in a video call or anywhere on the screen ----------
 # An optional extra. The camera window is the system the report evaluates. None of the benchmark
 # figures were measured on screen captures, small tiles or compressed video.
