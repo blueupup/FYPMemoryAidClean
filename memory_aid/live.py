@@ -39,9 +39,6 @@ def recognise(img, store, faces=None):
 
 
 def confidence(answer, store):
-    """How sure a name is: ("strong" | "good" | "borderline", a short note), or ("", "") when it cannot be judged.
-    It is not an accuracy. It says how the score compares with the scores of 4,281 strangers against
-    this gallery, and it is never above "borderline" when a second enrolled person also passes the threshold."""
     from .calibrate import confidence_levels
     if answer is None or answer.name is None:
         return "", ""

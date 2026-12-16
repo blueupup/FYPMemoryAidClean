@@ -36,10 +36,6 @@ _levels = {}                      # the confidence levels for the gallery as it 
 
 
 def confidence_levels(store):
-    """The two score levels behind the confidence shown with a name: "good" is the score that fewer than
-    1 in 1,000 strangers reach against this gallery, "strong" is the highest score any stranger reached.
-    Measured on the same LFW strangers as the calibration, and worked out again whenever the gallery changes.
-    Returns None when there is nothing to measure against."""
     global _pool
     gallery = store.gallery()
     if not gallery:

@@ -65,7 +65,6 @@ class Overlay(tk.Toplevel):
         self.withdraw()
 
     def show(self, faces, width, height):
-        """faces come from live.recognise_all. width and height are the size of the picture they were found in."""
         self.canvas.delete("all")
         self._shapes = []
         sx, sy = self.w / width, self.h / height
@@ -107,7 +106,6 @@ class Overlay(tk.Toplevel):
 
 
 class Panel(tk.Toplevel):
-    """The small window that stays on top of the call."""
 
     def __init__(self, app):
         super().__init__(app.root)
